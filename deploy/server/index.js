@@ -7,6 +7,7 @@
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
+import { compress } from 'hono/compress';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { existsSync, readFileSync, readdirSync, statSync, mkdirSync } from 'fs';
 import { join, resolve, dirname } from 'path';
@@ -379,6 +380,9 @@ app.all('*', async (c, next) => {
     // 不是 function 路径，继续到静态文件
     await next();
 });
+
+// 自托管部署没有 CDN 代压，必须自己 gzip：首屏未压缩 802 KB，压缩后 263 KB。
+app.use('*', compress());
 
 // 静态文件服务
 app.use('/*', serveStatic({
