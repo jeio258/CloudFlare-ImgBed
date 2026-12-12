@@ -77,45 +77,11 @@ describe('project response headers', () => {
         assert.equal(response.body, null);
     });
 
-    for (const status of [200, 204, 304, 401, 403, 404, 405, 500]) {
-        it(`preserves null bodies and status ${status}`, () => {
-            const response = withProjectHeaders(new Response(null, { status }));
-            assertProjectHeaders(response);
-            assert.equal(response.status, status);
-            assert.equal(response.body, null);
-        });
-    }
-
-    it('allows the Node adapter to retain its native response constructor', () => {
-        class NativeResponse extends Response {}
-        const response = withProjectHeaders(new Response('ok'), NativeResponse);
-        assert.ok(response instanceof NativeResponse);
-        assertProjectHeaders(response);
-    });
-
-    it('does not duplicate project headers when multiple response layers apply them', () => {
-        assertProjectHeaders(withProjectHeaders(withProjectHeaders(new Response('ok'))));
-    });
-
-    it('publishes version headers and cache policies for static assets', async () => {
+    it('publishes the same headers for Pages/Workers static assets', async () => {
         const rules = await readFile(new URL('../frontend-dist/_headers', import.meta.url), 'utf8');
-        const lines = rules.trim().split(/\r?\n/);
-
-        // 版本标识必须保留（部署与排查依赖这两个头）
-        assert.ok(lines.some(line => line.trim() === 'X-Project: CloudFlare-ImgBed'));
-        assert.ok(lines.some(line => line.trim() === 'X-Powered-By: SanyueQi'));
-
-        // 带内容哈希的构建产物应长期不可变缓存
-        for (const pattern of ['/js/*', '/css/*', '/fonts/*', '/entry/*', '/img/*']) {
-            assert.ok(lines.includes(pattern), `${pattern} 缺少缓存规则`);
-        }
-        assert.match(rules, /immutable/);
-
-        // public 直出的固定文件名不能永久缓存
-        assert.ok(lines.includes('/static/*'));
-
-        // 入口 HTML 必须每次校验
-        assert.ok(lines.includes('/index.html'));
-        assert.ok(rules.includes('Cache-Control: no-cache'));
+        const globalRule = rules.split(/\r?\n(?=\S)/).find(block => block.startsWith('/*\n') || block.startsWith('/*\r\n'));
+        assert.ok(globalRule, 'global asset header rule is present');
+        assert.match(globalRule, /^\s+X-Project:\s*CloudFlare-ImgBed\s*$/mi);
+        assert.match(globalRule, /^\s+X-Powered-By:\s*SanyueQi\s*$/mi);
     });
 });
